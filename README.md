@@ -42,3 +42,7 @@ python3 -m http.server 8000
 Les lieux et les chiffres présentés dans les missions viennent des sources indiquées dans le jeu : NASA Earth Observatory et EONET, NSIDC (Sea Ice Index), INPE (PRODES), Carbon Mapper et UCLA, NOAA Coral Reef Watch et GCRMN. Les images de la Terre proviennent de la NASA. La vitesse à laquelle les dangers grandissent et les nuages sont inventés pour le jeu.
 
 À vérifier avant de le citer : le chiffre de 37 % de récifs touchés en 2010.
+
+## Publier une nouvelle version
+
+Augmente le numéro `?v=` de `donnees.js` et `jeu.js` à la fin de `index.html`, pour que les navigateurs ne gardent pas les anciens fichiers.
