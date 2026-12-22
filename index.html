@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>SpacialEarth</title>
+<meta name="claude:search" content="Jeu 3D en français : on pilote un satellite autour d'une Terre réaliste, on observe des feux, la banquise, la déforestation, des fuites de méthane et des récifs, puis on transmet les relevés à des stations au sol. Six missions fondées sur de vraies données spatiales, un atelier d'améliorations et un mode sans fin. Jeu d'action et de stratégie écologique, clavier ou tactile.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700&family=Saira:wght@400;500;600&display=swap">
+<style>
+/* SpacialEarth : écusson de mission spatiale. Terre plein écran, panneaux blanc glacier, encre océan, accent vermillon. */
+:root{color-scheme:light;--ink:#0c2433;--ice:#f3f8fa;--sea:#1763b8;--hot:#e2401b;--soft:#4a6474;--line:#c9d8e0;
+ --t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:#03070b;color:#fff;font:16px/1.5 Saira,system-ui,sans-serif;overscroll-behavior:none}
+h1,h2,h3{font-family:"Saira Condensed",Impact,sans-serif;font-weight:700;line-height:1.05;margin:0;text-wrap:balance}
+p{margin:0}canvas{display:block}[hidden]{display:none!important}
+button{font:600 17px Saira,sans-serif;min-height:46px;padding:8px 20px;border:0;border-radius:8px;background:var(--hot);color:#fff;cursor:pointer;touch-action:manipulation}
+button.alt{background:transparent;color:inherit;box-shadow:inset 0 0 0 2px currentColor}
+button:disabled{opacity:.45;cursor:default}button:not(:disabled):hover{filter:brightness(1.12)}
+:focus-visible{outline:3px solid #ffd34d;outline-offset:2px}
+#gl,#ov{position:fixed;inset:0;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}#ov{pointer-events:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<canvas id="gl" aria-label="Vue 3D de la Terre et du satellite"></canvas><canvas id="ov"></canvas>
+
+<style>
+#accueil{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;gap:14px;padding:calc(24px + var(--t)) max(6vw,20px) calc(36px + var(--b));background:linear-gradient(#0000 35%,#03070bd9)}
+#accueil h1{font-size:clamp(48px,14vw,150px);line-height:1}
+#accueil p{max-width:34em;font-size:18px}
+.rang{display:flex;flex-wrap:wrap;gap:10px}
+#charge{height:6px;width:min(340px,100%);background:#ffffff40;border-radius:3px;overflow:hidden}#charge i{display:block;height:100%;width:0;background:#fff}
+</style>
+<main id="accueil">
+ <h1>SpacialEarth</h1>
+ <p>Pilote un satellite, repère les dangers qui menacent la planète et transmets l'alerte à temps. Les lieux et les chiffres des missions sont réels.</p>
+ <div id="charge" role="progressbar" aria-label="Chargement"><i></i></div>
+ <p id="msg">Chargement de la Terre…</p>
+ <div class="rang" id="menu" hidden><button id="bJouer">Jouer</button><button class="alt" id="bMissions">Missions</button><button class="alt" id="bAtelier">Atelier</button></div>
+</main>
+
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;font-weight:500}
+#hud button{pointer-events:auto}
+.haut{position:absolute;top:calc(12px + var(--t));left:calc(12px + var(--l));right:calc(12px + var(--r));display:flex;align-items:flex-start;gap:10px}
+.etat{background:var(--ice);color:var(--ink);border-radius:10px;padding:8px 14px;width:min(290px,54vw);font-size:15px;line-height:1.3}
+.jauge{display:block;height:10px;border-radius:5px;background:#cfdde4;overflow:hidden;margin:4px 0}.jauge i{display:block;height:100%;width:100%;background:var(--sea)}
+.etat>div{display:flex;justify-content:space-between;gap:8px}
+#carte{margin-left:auto;width:min(250px,34vw);aspect-ratio:2;border-radius:10px;box-shadow:0 0 0 2px #f3f8fa}
+.petits{display:flex;flex-direction:column;gap:6px}
+#hud .rond{min-height:44px;width:44px;padding:0;background:var(--ice);color:var(--ink);display:grid;place-items:center}
+.rond svg{width:20px;height:20px;fill:currentColor}
+.bas{position:absolute;bottom:calc(14px + var(--b));left:calc(12px + var(--l));right:calc(12px + var(--r));display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+.etat #mem{justify-content:flex-start;gap:4px;margin-top:6px;flex-wrap:wrap}#mem i{width:18px;height:12px;border-radius:3px;box-shadow:inset 0 0 0 2px var(--soft)}#mem i.p{background:var(--hot);box-shadow:none}
+.cmd{display:flex;gap:10px;align-items:flex-end}
+.cmd button{width:84px;height:84px;border-radius:50%;padding:0;font-size:15px;touch-action:none;user-select:none;-webkit-user-select:none}
+.cmd #bBoost{width:74px;height:74px;font-size:13px;background:var(--ice);color:var(--ink)}
+.cmd button.on{box-shadow:0 0 0 5px #ffffffb0}
+#info{position:absolute;left:50%;bottom:calc(124px + var(--b));transform:translateX(-50%);width:max-content;max-width:min(480px,calc(100vw - 32px));background:var(--ice);color:var(--ink);border-radius:10px;padding:10px 16px;text-align:center}
+#toast{position:absolute;left:50%;top:26%;transform:translateX(-50%);text-align:center;width:min(90vw,520px);text-shadow:0 1px 8px #000,0 0 2px #000;transition:opacity .35s;opacity:0}
+#toast b{display:block;font:700 30px/1.1 "Saira Condensed",sans-serif}
+@media(max-width:560px){.etat{font-size:14px;padding:7px 10px}.bas .etat{width:140px}}
+</style>
+<section id="hud" hidden>
+ <div class="haut">
+  <div class="etat"><div><span>Planète</span><b id="hPla"></b></div><span class="jauge"><i id="jPla"></i></span><div><span id="hObj"></span><b id="hCre"></b></div></div>
+  <canvas id="carte" width="500" height="250" aria-label="Carte du monde"></canvas>
+  <div class="petits"><button class="rond" id="bPause" aria-label="Pause"><svg viewBox="0 0 20 20"><path d="M4 2h4v16H4zM12 2h4v16h-4z"/></svg></button><button class="rond" id="bSon" aria-label="Couper le son"><svg viewBox="0 0 20 20"><path d="M2 7h4l5-5v16l-5-5H2z"/><path id="onde" d="M13 5q4 5 0 10l1.500 1.200q5-6.200 0-12.400z"/></svg></button></div>
+ </div>
+ <div id="toast" role="status"></div>
+ <div id="info" hidden></div>
+ <div class="bas">
+  <div class="etat"><div><span id="hBat">Batterie</span><b id="hPct"></b></div><span class="jauge"><i id="jBat"></i></span><div><span>Relevés</span></div><div id="mem"></div></div>
+  <div class="cmd"><button id="bBoost">Accélérer</button><button id="bScan">Observer</button></div>
+ </div>
+</section>
+
+<style>
+#feuille{position:fixed;inset:0;overflow-y:auto;background:#03070ba6;display:grid;padding:calc(16px + var(--t)) 16px calc(16px + var(--b))}
+#dans{margin:auto;width:min(860px,100%);background:var(--ice);color:var(--ink);border-radius:14px;padding:clamp(20px,4vw,40px);display:grid;gap:18px}
+#dans:focus{outline:0}#dans h2{font-size:clamp(34px,6vw,50px)}#dans h3{font-size:23px}
+#dans p{max-width:62ch}.pt{font-size:14px;color:var(--soft)}
+#dans .rang{align-items:center}
+.liste{display:grid;gap:8px}
+.liste>div,.liste>button{display:flex;align-items:center;gap:14px;text-align:left;background:#fff;color:var(--ink);border-radius:10px;padding:10px 14px;font-weight:400;font-size:16px;line-height:1.3}
+.liste>button:not(:disabled):hover{filter:none;background:#e3eef4}
+.liste span{flex:1}.liste h3{margin-bottom:2px}.liste small{font-size:14px;color:var(--soft);display:block}
+.niv{display:flex;gap:3px;margin-top:5px}.niv i{flex:1;max-width:26px;height:6px;background:var(--line);border-radius:2px}.niv i.p{background:var(--sea)}
+.et{color:var(--hot);font-size:22px;letter-spacing:2px;white-space:nowrap}.et em{color:var(--line);font-style:normal}
+figure{margin:0}figcaption{font-weight:600;margin-bottom:8px}
+.br{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr);gap:4px 12px;align-items:center;font-size:15px}.br div{display:flex;align-items:center;gap:8px}.br i{height:26px;background:var(--sea);border-radius:0 4px 4px 0}.br div:last-child i,.br .fort i{background:var(--hot)}
+figure svg{width:100%;height:210px;display:block;font:14px Saira,sans-serif}
+.fin{display:flex;flex-wrap:wrap;gap:8px 40px}.fin b{display:block;font:700 44px/1 "Saira Condensed",sans-serif}
+kbd{font:600 14px Saira;background:#fff;border-radius:5px;padding:2px 8px;box-shadow:0 0 0 1px var(--line)}
+</style>
+<section id="feuille" hidden><div id="dans" role="dialog" aria-modal="true" tabindex="-1"></div></section>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="donnees.js"></script>
+<script src="jeu.js"></script>
+</body></html>
