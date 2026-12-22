@@ -2,6 +2,8 @@
 
 Jeu 3D en français, jouable dans le navigateur sur ordinateur et téléphone. Tu pilotes un satellite autour d'une Terre réaliste : repère un danger, observe-le, puis passe au-dessus d'une station au sol pour envoyer l'alerte à temps.
 
+**▶ Jouer en ligne : https://ethanboilot-coder.github.io/SpacialEarth/**
+
 ## Le jeu
 
 - **Six missions** : feux au Canada, banquise arctique, forêts tropicales, fuites de méthane, récifs coralliens, puis des événements suivis par la NASA fin 2026.
