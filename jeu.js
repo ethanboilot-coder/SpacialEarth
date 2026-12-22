@@ -345,64 +345,126 @@ function hud() {
   g.save(); g.translate(x, y); g.rotate(Math.atan2(y2 - y, dx)); g.fillStyle = '#ff5a36'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(17, 0); g.lineTo(-11, 11); g.lineTo(-11, -11); g.closePath(); g.stroke(); g.fill(); g.restore();
 }
 
+/* ---------- vues satellite des fenêtres ---------- */
+let IMG = null; const PIX = {};
+const TEINTE = { feux: '#e2401b', glace: '#1583b5', foret: '#2c8a4a', methane: '#7a4fc0', corail: '#d9486f', direct: '#b97a00' };
+const CADRE = { feux: [53, -98, 1.15], glace: [89, -40, .62], foret: [-8, -60, 1.05], methane: [33, 57, 1.15], corail: [-13, 150, .8], direct: [36, -100, .95], nuit: [44, 14, 1.2] };
+function pixels(k) { // lecture des images de la Terre, une seule fois
+  if (PIX[k]) return PIX[k]; const i = IMG[k], w = Math.min(i.width, tactile ? 2048 : 4096), h = w / 2, c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(i, 0, 0, w, h); return PIX[k] = { d: g.getImageData(0, 0, w, h).data, w, h };
+}
+// Terre vue de l'espace, centrée sur la région de la mission
+function vue(cv, id, sites, coul) {
+  const w = cv.clientWidth, h = cv.clientHeight; if (!w || !IMG) return;
+  const e = Math.min(1.6, devicePixelRatio || 1), W = cv.width = Math.round(w * e), H = cv.height = Math.round(h * e), g = cv.getContext('2d');
+  const [la, lo, k] = CADRE[id], nuit = id === 'nuit', X = pixels(nuit ? 'nuit' : 'jour'), N = pixels('masque'), r = Math.max(W * .55, H * 1.05) * k, cx = W * .54, tt = sites && cv.parentElement.querySelector('h2'), cy = tt ? Math.max(H * .3, (tt.getBoundingClientRect().top - cv.getBoundingClientRect().top) * e * .56) : H * .5;
+  const sa = Math.sin(la * DEG), ca = Math.cos(la * DEG), im = g.createImageData(W, H), o = im.data; let al = 7;
+  for (let y = 0, p = 0; y < H; y++) for (let x = 0; x < W; x++, p += 4) {
+    const a = (x - cx) / r, b = (cy - y) / r, q = a * a + b * b; o[p + 3] = 255;
+    if (q >= 1) { const d = Math.exp(-(Math.sqrt(q) - 1) * 26); al = al * 16807 % 2147483647; const s = al % 1400 === 0 ? 170 : 0; o[p] = 5 + 60 * d + s; o[p + 1] = 13 + 130 * d + s; o[p + 2] = 22 + 220 * d + s; continue; }
+    const z = Math.sqrt(1 - q), lat = Math.asin(b * ca + z * sa), lon = lo * DEG + Math.atan2(a, z * ca - b * sa);
+    const u = ((lon / 6.283185 + .5) % 1 + 1) % 1, v = .5 - lat / Math.PI;
+    const fx = u * X.w, fy = Math.min(X.h - 1.01, Math.max(0, v * X.h)), x0 = fx | 0, y0 = fy | 0, tx = fx - x0, ty = fy - y0, x1 = (x0 + 1) % X.w, y1 = Math.min(X.h - 1, y0 + 1);
+    const A = (y0 * X.w + x0 % X.w) * 4, B = (y0 * X.w + x1) * 4, C = (y1 * X.w + x0 % X.w) * 4, D = (y1 * X.w + x1) * 4;
+    const n = nuit ? 0 : N.d[((v * N.h | 0) * N.w + (u * N.w | 0)) * 4 + 2] / 255 * .5, lum = nuit ? 1.9 : clamp(.42 + .95 * (z * .72 + b * .35 - a * .3), .2, 1.22), bord = Math.pow(1 - z, 3);
+    for (let c = 0; c < 3; c++) { const t = X.d[A + c] * (1 - tx) * (1 - ty) + X.d[B + c] * tx * (1 - ty) + X.d[C + c] * (1 - tx) * ty + X.d[D + c] * tx * ty; o[p + c] = (t + (255 - t) * n) * lum * (1 - bord) + [70, 150, 240][c] * bord; }
+  }
+  g.putImageData(im, 0, 0); if (!sites) return;
+  g.setTransform(e, 0, 0, e, 0, 0); g.font = '600 14px Saira,sans-serif'; g.lineJoin = 'round'; const pris = [], t = cv.parentElement.querySelector('h2'), bas = t ? t.getBoundingClientRect().top - cv.getBoundingClientRect().top - 8 : h, tl = t ? t.getBoundingClientRect().width : 0;
+  const pts = sites.map(s => { const f = s[1] * DEG, l = (s[2] - lo) * DEG, a = Math.cos(f) * Math.sin(l), b = ca * Math.sin(f) - sa * Math.cos(f) * Math.cos(l), z = sa * Math.sin(f) + ca * Math.cos(f) * Math.cos(l); return { n: s[0].split(',')[0], x: (cx + a * r) / e, y: (cy - b * r) / e, z }; }).filter(p => p.z > .15 && p.x > 12 && p.x < w - 12 && p.y > 12 && p.y < h - 12 && !(p.y > bas - 6 && p.x < tl + 44));
+  pts.forEach(p => pris.push([p.x - 11, p.y - 11, p.x + 11, p.y + 11]));
+  for (const p of pts) { g.beginPath(); g.arc(p.x, p.y, 9, 0, 7); g.lineWidth = 5; g.strokeStyle = '#050d1690'; g.stroke(); g.lineWidth = 2.5; g.strokeStyle = '#fff'; g.stroke(); g.beginPath(); g.arc(p.x, p.y, 4, 0, 7); g.fillStyle = coul; g.fill(); }
+  for (const p of pts) {
+    const l = g.measureText(p.n).width, c = [[p.x + 15, p.y + 5], [p.x - 15 - l, p.y + 5], [p.x - l / 2, p.y - 17]].find(([x, y]) => x > 6 && x + l < w - 6 && y > 16 && y < bas && !pris.some(q => x < q[2] && x + l > q[0] && y - 13 < q[3] && y + 4 > q[1]));
+    if (!c) continue; pris.push([c[0] - 4, c[1] - 15, c[0] + l + 4, c[1] + 6]); g.lineWidth = 4; g.strokeStyle = '#050d16cc'; g.strokeText(p.n, ...c); g.fillStyle = '#fff'; g.fillText(p.n, ...c);
+  }
+}
+// portrait du satellite du joueur, avec ses panneaux actuels
+function portrait(cv) {
+  const w = cv.clientWidth, h = cv.clientHeight; if (!w || !rend) return; const sc = new T.Scene(), m = sat.clone(), e = rend.getPixelRatio(), gl = $('gl');
+  m.position.set(0, 0, 0); m.quaternion.identity(); m.rotation.set(.95, -.42, .1); m.children.filter(c => c.isSprite).forEach(c => m.remove(c)); sc.add(m); sc.background = new T.Color('#0a2032');
+  m.children.filter(c => c.type === 'Group').forEach(a => a.children.slice(1).forEach((p, i) => p.visible = i < 2 + Math.ceil(niv('panneaux') / 2)));
+  const l = new T.DirectionalLight('#fff4e2', 4); l.position.set(-4, 6, 7); const f = new T.DirectionalLight('#5fa8ff', 1.6); f.position.set(6, -3, -2); sc.add(l, f, new T.AmbientLight('#9fc0e0', .9));
+  const c = new T.PerspectiveCamera(26, w / h, .1, 100); c.position.set(0, .4, Math.max(13.5, (6.5 + Math.ceil(niv('panneaux') / 2) * 1.6) / (Math.tan(13 * DEG) * w / h))); c.lookAt(0, w < 600 ? -1.7 : -.55, 0);
+  rend.setViewport(0, 0, w, h); rend.setScissor(0, 0, w, h); rend.setScissorTest(true); rend.render(sc, c);
+  cv.width = w * e; cv.height = h * e; cv.getContext('2d').drawImage(gl, 0, gl.height - h * e, w * e, h * e, 0, 0, w * e, h * e);
+  rend.setScissorTest(false); rend.setViewport(0, 0, innerWidth, innerHeight);
+}
+function peindre() { // toutes les images de la fenêtre ouverte
+  if ($('feuille').hidden) return;
+  $('dans').querySelectorAll('canvas[data-v]').forEach(c => { const id = c.dataset.v, m = MISSIONS.find(x => x.id === id); if (id === 'sat') portrait(c); else vue(c, id, m && !c.closest('.tuile') ? m.sites : null, TEINTE[id]); });
+  if (S.briefG) courbe(S.briefG);
+}
+
 /* ---------- écrans ---------- */
-function feuille(html) { const d = $('dans'); d.innerHTML = html; $('feuille').hidden = false; $('feuille').scrollTop = 0; $('accueil').hidden = true; S.touche = {}; S.steer = 0; d.focus({ preventScroll: true }); if (ronron) ronron.gain.value = 0; }
+function feuille(html, id, petit) { const d = $('dans'); d.innerHTML = html; d.className = petit ? 'petit' : ''; d.style.setProperty('--a', TEINTE[id] || 'var(--sea)'); $('feuille').hidden = false; $('feuille').scrollTop = 0; $('accueil').hidden = true; S.touche = {}; S.steer = 0; d.focus({ preventScroll: true }); if (ronron) ronron.gain.value = 0; peindre(); }
+const entete = (v, titre, sous = '', droite = '', cl = '') => `<div class="vue ${cl}"><canvas data-v="${v}" aria-hidden="true"></canvas><div><span><h2>${titre}</h2>${sous ? `<p>${sous}</p>` : ''}</span>${droite}</div></div>`;
 const clic = (id, f) => { const e = $(id); if (e) e.onclick = () => { initSon(); bip([600]); f(); }; };
-const etoiles = n => `<span class="et" role="img" aria-label="${n} étoile${n > 1 ? 's' : ''} sur 3">${'★'.repeat(n)}<em>${'★'.repeat(3 - n)}</em></span>`;
+const etoiles = (n, gros) => `<span class="et${gros ? ' gros' : ''}" role="img" aria-label="${n} étoile${n > 1 ? 's' : ''} sur 3">${gros ? '<i>★</i>'.repeat(n) : '★'.repeat(n)}<em>${'★'.repeat(3 - n)}</em></span>`;
 const ouverte = i => i === 0 || sauv.etoiles[MISSIONS[i - 1].id] > 0;
 const fr = n => n.toLocaleString('fr-FR');
 
 function accueil() { S.mode = 'menu'; S.ev.forEach(oter); S.ev = []; S.debris.forEach(d => scene.remove(d.m)); S.debris = []; S.boost = S.scanne = false; S.tourne = 0; $('hud').hidden = $('feuille').hidden = true; $('accueil').hidden = false; $('bJouer').textContent = Object.keys(sauv.etoiles).length ? 'Continuer' : 'Jouer'; }
 function missions() {
-  const lib = sauv.etoiles.glace > 0;
-  feuille(`<h2>Missions</h2><div class="liste">${MISSIONS.map((m, i) => `<button id="m${i}" ${ouverte(i) ? '' : 'disabled'}><span><h3>${m.titre}</h3><small>${ouverte(i) ? m.lieu : 'Termine la mission précédente'}</small></span>${ouverte(i) ? etoiles(sauv.etoiles[m.id] || 0) : ''}</button>`).join('')}
-  <button id="mx" ${lib ? '' : 'disabled'}><span><h3>Veille sans fin</h3><small>${lib ? 'Tous les dangers, de plus en plus vite' : 'Termine la mission sur la banquise'}</small></span>${lib ? `<b>Record : ${sauv.record}</b>` : ''}</button></div>
-  <div class="rang"><button class="alt" id="r">Retour</button>${sauv.tuto ? '<button class="alt" id="tu">Refaire le tutoriel</button>' : ''}</div>`);
+  const lib = sauv.etoiles.glace > 0; S.briefG = null;
+  feuille(`<div class="corps"><h2>Missions</h2><div class="tuiles">${MISSIONS.map((m, i) => { const o = ouverte(i); return `<button class="tuile" id="m${i}" ${o ? '' : 'disabled'}><canvas data-v="${m.id}" aria-hidden="true"></canvas>${o ? etoiles(sauv.etoiles[m.id] || 0) : ''}<span><span><h3>${m.titre}</h3><small>${o ? m.lieu : 'Termine la mission précédente'}</small></span></span></button>`; }).join('')}
+  <button class="tuile large" id="mx" ${lib ? '' : 'disabled'}><canvas data-v="nuit" aria-hidden="true"></canvas><span><span><h3>Veille sans fin</h3><small>${lib ? 'Tous les dangers, de plus en plus vite' : 'Termine la mission sur la banquise'}</small></span>${lib ? `<b>Record : ${sauv.record}</b>` : ''}</span></button></div></div>
+  <div class="pied"><button class="alt" id="r">Retour</button>${sauv.tuto ? '<button class="alt" id="tu">Refaire le tutoriel</button>' : ''}</div>`);
   MISSIONS.forEach((m, i) => clic('m' + i, () => brief(i))); clic('mx', () => commencer('sansfin')); clic('r', accueil); clic('tu', () => { sauv.tuto = false; brief(0); });
 }
-function graphe(g) {
-  if (g.genre === 'barres') { const mx = Math.max(...g.v.map(x => x[1])); return `<figure><figcaption>${g.titre}</figcaption><div class="br">${g.v.map(([n, v]) => `<span>${n}</span><div class="${v === mx ? 'fort' : 'x'}"><i style="width:${v / mx * 78}%"></i><b>${fr(v)}</b></div>`).join('')}</div></figure>`; }
-  return `<figure><figcaption>${g.titre}</figcaption><svg id="svg" role="img" aria-label="${g.titre}"></svg></figure>`;
+function graphe(g, source) {
+  const pied = `<p class="pt">Source : ${source}</p>`;
+  if (g.genre === 'barres') { const mx = Math.max(...g.v.map(x => x[1])); return `<figure><figcaption>${g.titre}</figcaption><div class="br">${g.v.map(([n, v]) => `<div class="${v === mx ? 'fort' : ''}"><span>${n}</span><b>${fr(v)}</b><u style="--w:${v / mx * 100}%"></u></div>`).join('')}</div>${pied}</figure>`; }
+  return `<figure><figcaption>${g.titre}</figcaption><svg id="svg" role="img" aria-label="${g.titre}"></svg>${pied}</figure>`;
 }
 function courbe(g) {
-  const s = $('svg'); if (!s) return; const w = s.clientWidth, h = 210, mx = Math.max(...g.v) * 1.15, n = g.v.length, X = i => 8 + i / (n - 1) * (w - 60), Y = v => h - 24 - v / mx * (h - 44);
+  const s = $('svg'); if (!s || g.genre === 'barres') return; const w = s.clientWidth, h = 230, mx = Math.max(...g.v) * 1.12, n = g.v.length, X = i => 2 + i / (n - 1) * (w - 62), Y = v => h - 28 - v / mx * (h - 48);
   const l = g.v.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
-  s.innerHTML = `<polygon points="8,${h - 24} ${l} ${X(n - 1)},${h - 24}" fill="#1763b8" opacity=".16"/><polyline points="${l}" fill="none" stroke="#1763b8" stroke-width="3" stroke-linejoin="round"/>` +
-    g.reperes.map(a => { const i = a - g.debut, v = g.v[i], bas = i < n - 1 && v < g.v[i - 1] && v < g.v[i + 1]; return `<circle cx="${X(i)}" cy="${Y(v)}" r="6" fill="#e2401b"/><text x="${X(i)}" y="${Y(v) + (bas ? 24 : -13)}" text-anchor="middle" font-weight="600" fill="#0c2433">${fr(g.u ? Math.round(v * 10) / 10 : v)}</text>${i < n - 4 ? `<text x="${X(i)}" y="${h - 5}" text-anchor="middle" fill="#4a6474">${a}</text>` : ''}`; }).join('') +
-    `<text x="8" y="${h - 5}" fill="#4a6474">${g.debut}</text><text x="${X(n - 1)}" y="${h - 5}" text-anchor="middle" fill="#4a6474">${g.debut + n - 1}</text>`;
+  s.innerHTML = `<defs><linearGradient id="dg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--a)" stop-opacity=".34"/><stop offset="1" stop-color="var(--a)" stop-opacity=".04"/></linearGradient></defs><polygon points="2,${h - 28} ${l} ${X(n - 1)},${h - 28}" fill="url(#dg)"/><line x1="2" x2="${X(n - 1)}" y1="${h - 28}" y2="${h - 28}" stroke="#c9d8e0"/><polyline class="trait" pathLength="1" points="${l}" fill="none" stroke="var(--a)" stroke-width="3" stroke-linejoin="round"/>` +
+    g.reperes.map(a => { const i = a - g.debut, v = g.v[i], bas = i < n - 1 && v < g.v[i - 1] && v < g.v[i + 1]; const der = i === n - 1; return `<circle cx="${X(i)}" cy="${Y(v)}" r="6" fill="var(--a)" stroke="#f3f8fa" stroke-width="2.500"/><text x="${X(i) + (der ? 12 : 0)}" y="${Y(v) + (der ? 6 : bas ? 26 : -14)}" text-anchor="${der ? 'start' : 'middle'}" font-size="17" fill="#0c2433">${fr(g.u ? Math.round(v * 10) / 10 : v)}</text>${i < n - 4 ? `<text x="${X(i)}" y="${h - 7}" text-anchor="middle" fill="#4a6474">${a}</text>` : ''}`; }).join('') +
+    `${X(g.reperes[0] - g.debut) > 62 ? `<text x="2" y="${h - 7}" fill="#4a6474">${g.debut}</text>` : ''}<text x="${X(n - 1)}" y="${h - 7}" text-anchor="middle" fill="#4a6474">${g.debut + n - 1}</text>`;
 }
 function brief(i) {
   const m = MISSIONS[i]; S.briefG = m.graphe;
-  feuille(`<div><h2>${m.titre}</h2><p class="pt">${m.lieu}</p></div><p>${m.brief}</p>${graphe(m.graphe)}<p class="pt">Source : ${m.source}</p>
-  ${tactile ? '' : '<p class="pt"><kbd>←</kbd> <kbd>→</kbd> tourner &nbsp; <kbd>Espace</kbd> observer &nbsp; <kbd>Maj</kbd> accélérer &nbsp; <kbd>P</kbd> pause</p>'}
-  <div class="rang"><button id="go">Décoller</button><button class="alt" id="at">Atelier</button><button class="alt" id="r">Missions</button></div>`);
-  courbe(m.graphe); clic('go', () => commencer(i)); clic('at', () => atelier(() => brief(i))); clic('r', missions);
+  feuille(`${entete(m.id, m.titre, m.lieu, sauv.etoiles[m.id] ? etoiles(sauv.etoiles[m.id]) : '')}
+  <div class="corps duo"><div class="texte"><p>${m.brief}</p>${tactile ? '' : '<dl class="touches"><dt><kbd>←</kbd><kbd>→</kbd></dt><dd>Tourner</dd><dt><kbd>Espace</kbd></dt><dd>Observer</dd><dt><kbd>Maj</kbd></dt><dd>Accélérer</dd><dt><kbd>P</kbd></dt><dd>Pause</dd></dl>'}</div>${graphe(m.graphe, m.source)}</div>
+  <div class="pied"><button id="go">Décoller</button><button class="alt" id="at">Atelier</button><button class="alt" id="r">Missions</button></div>`, m.id);
+  clic('go', () => commencer(i)); clic('at', () => atelier(() => brief(i))); clic('r', missions);
 }
-function atelier(retour) {
-  feuille(`<div class="rang" style="justify-content:space-between"><h2>Atelier</h2><b style="font-size:20px">${fr(sauv.credits)} crédits</b></div><p>Tes améliorations restent acquises d'une mission à l'autre.</p>
-  <div class="liste">${AMELIOS.map(a => { const n = niv(a.id), max = n >= NIV_MAX; return `<div><span><h3>${a.nom}</h3><small>${a.d}</small><span class="niv" role="img" aria-label="Niveau ${n} sur ${NIV_MAX}">${Array.from({ length: NIV_MAX }, (_, i) => `<i class="${i < n ? 'p' : ''}"></i>`).join('')}</span></span><button id="a-${a.id}" ${max || sauv.credits < prix(n) ? 'disabled' : ''} aria-label="Améliorer ${a.nom}">${max ? 'Max' : fr(prix(n))}</button></div>`; }).join('')}</div>
-  <div class="rang"><button class="alt" id="r">Retour</button></div>`);
-  AMELIOS.forEach(a => clic('a-' + a.id, () => { const n = niv(a.id), p = prix(n); if (sauv.credits < p || n >= NIV_MAX) return; sauv.credits -= p; sauv.niv[a.id] = n + 1; garder(); const y = $('feuille').scrollTop; atelier(retour); $('feuille').scrollTop = y; bip([523, 784]); }));
+const EFFET = { // valeur réelle de chaque amélioration selon son niveau
+  panneaux: n => `Batterie de ${100 + 18 * n}`, capteur: n => `${(100 / (42 * (1 + .2 * n))).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} s par relevé`, fauchee: n => `${fr(Math.round((.1 + .011 * n) * 2 * 637.1) * 10)} km de large`,
+  memoire: n => `${2 + n} relevés à bord`, moteur: n => n ? `Vitesse +${(5.5 * n).toLocaleString('fr-FR')} %` : 'Vitesse de base', antenne: n => `Portée de ${fr(Math.round((.13 + .016 * n) * 637.1) * 10)} km`, blindage: n => n ? `${n} choc${n > 1 ? 's' : ''} absorbé${n > 1 ? 's' : ''}` : 'Aucun choc absorbé',
+};
+function atelier(retour, neuf) {
+  S.briefG = null;
+  feuille(`${entete('sat', 'Atelier', 'Tes améliorations restent d’une mission à l’autre', `<div class="credits"><b>${fr(sauv.credits)}</b>crédits</div>`)}
+  <div class="corps"><div class="pieces">${AMELIOS.map(a => { const n = niv(a.id), max = n >= NIV_MAX; return `<div><div><h3>${a.nom}</h3><small>${a.d}</small></div><div class="effet">${EFFET[a.id](n)}${max ? '' : `<small>Ensuite : ${EFFET[a.id](n + 1).toLowerCase()}</small>`}<span class="niv" role="img" aria-label="Niveau ${n} sur ${NIV_MAX}">${Array.from({ length: NIV_MAX }, (_, i) => `<i class="${i < n ? 'p' : ''}${neuf === a.id && i === n - 1 ? ' neuf' : ''}"></i>`).join('')}</span></div>${max ? '<div class="max">Niveau max</div>' : `<button id="a-${a.id}" ${sauv.credits < prix(n) ? 'disabled' : ''} aria-label="Améliorer ${a.nom} pour ${prix(n)} crédits">${fr(prix(n))}</button>`}</div>`; }).join('')}</div></div>
+  <div class="pied"><button class="alt" id="r">Retour</button></div>`);
+  AMELIOS.forEach(a => clic('a-' + a.id, () => { const n = niv(a.id), p = prix(n); if (sauv.credits < p || n >= NIV_MAX) return; sauv.credits -= p; sauv.niv[a.id] = n + 1; garder(); const y = $('feuille').scrollTop; atelier(retour, a.id); $('feuille').scrollTop = y; const b = $('a-' + a.id); if (b && !b.disabled) b.focus({ preventScroll: true }); bip([523, 784]); }));
   clic('r', retour);
 }
+const chiffres = L => `<div class="fin">${L.map(([v, t]) => `<span><b>${v}</b>${t}</span>`).join('')}</div>`;
 function bilan() {
-  if (S.mode !== 'jeu' || !S.fini) return; const gagne = S.pla > 0, m = S.def; S.mode = 'pause'; sauv.credits += S.gagne; $('hud').hidden = true;
+  if (S.mode !== 'jeu' || !S.fini) return; const gagne = S.pla > 0, m = S.def; S.mode = 'pause'; S.briefG = null; sauv.credits += S.gagne; $('hud').hidden = true;
   if (S.sansFin) {
     const rec = S.faits > sauv.record; if (rec) sauv.record = S.faits; garder();
-    feuille(`<h2>${rec ? 'Nouveau record' : 'Fin de la veille'}</h2><div class="fin"><span><b>${S.faits}</b>alertes transmises</span><span><b>${Math.floor(S.tps / 60)} min ${Math.floor(S.tps % 60)} s</b>en orbite</span><span><b>+${S.gagne}</b>crédits</span></div><div class="rang"><button id="re">Rejouer</button><button class="alt" id="at">Atelier</button><button class="alt" id="mi">Missions</button></div>`);
+    feuille(`${entete('nuit', rec ? 'Nouveau record' : 'Fin de la veille', 'Veille sans fin')}<div class="corps">${chiffres([[S.faits, 'alertes transmises'], [`${Math.floor(S.tps / 60)} min ${Math.floor(S.tps % 60)}`, 'en orbite'], ['+' + S.gagne, 'crédits']])}</div><div class="pied"><button id="re">Rejouer</button><button class="alt" id="at">Atelier</button><button class="alt" id="mi">Missions</button></div>`);
     clic('re', () => commencer('sansfin')); clic('at', () => atelier(missions)); clic('mi', missions); return;
   }
   const i = S.m, n = !gagne ? 0 : S.perdus === 0 ? 3 : S.perdus === 1 ? 2 : 1, der = i === MISSIONS.length - 1; if (n) sauv.etoiles[m.id] = Math.max(sauv.etoiles[m.id] || 0, n); if (i === 0 && gagne) sauv.tuto = true; garder(); bip(gagne ? [523, 659, 784, 1046] : [330, 262, 196], 'triangle', .1, .13);
-  feuille(`<div class="rang" style="justify-content:space-between"><h2>${!gagne ? 'La planète a trop souffert' : der ? 'La Terre peut compter sur toi' : 'Mission réussie'}</h2>${etoiles(n)}</div>
-  <div class="fin"><span><b>${S.faits}</b>alertes transmises</span><span><b>${S.perdus}</b>arrivées trop tard</span><span><b>+${S.gagne}</b>crédits</span></div>
-  ${gagne ? `<div><h3>Dans la réalité</h3><p>${m.reel}</p><p class="pt">Source : ${m.source}</p></div>` : '<p>Tes crédits sont gardés. Améliore ton satellite, puis réessaie en visant d’abord les cercles rouges.</p>'}
-  <div class="rang">${gagne ? `<button id="su">${der ? 'Veille sans fin' : 'Mission suivante'}</button>` : '<button id="at">Atelier</button>'}${gagne ? '<button class="alt" id="at">Atelier</button>' : ''}<button class="alt" id="re">Rejouer</button><button class="alt" id="mi">Missions</button></div>
-  ${der && gagne ? '<p class="pt">Images de la Terre : NASA, Blue Marble et Black Marble, fournies par le projet three-globe (licence MIT). Nuages décoratifs. Données PRODES sous licence CC BY-SA 4.0.</p>' : ''}`);
+  feuille(`${entete(m.id, !gagne ? 'La planète a trop souffert' : der ? 'La Terre peut compter sur toi' : 'Mission réussie', m.titre, etoiles(n, 1), gagne ? '' : 'perdu')}
+  <div class="corps">${chiffres([[S.faits, S.faits > 1 ? 'alertes transmises' : 'alerte transmise'], [S.perdus, S.perdus > 1 ? 'arrivées trop tard' : 'arrivée trop tard'], ['+' + S.gagne, 'crédits']])}
+  ${gagne ? `<div class="reel"><h3>Dans la réalité</h3><p>${m.reel}</p><p class="pt">Source : ${m.source}</p></div>` : '<p class="reel">Tes crédits sont gardés. Améliore ton satellite, puis réessaie en visant d’abord les cercles rouges.</p>'}
+  ${der && gagne ? '<p class="pt">Images de la Terre : NASA, Blue Marble et Black Marble, fournies par le projet three-globe (licence MIT). Nuages décoratifs. Données PRODES sous licence CC BY-SA 4.0.</p>' : ''}</div>
+  <div class="pied">${gagne ? `<button id="su">${der ? 'Veille sans fin' : 'Mission suivante'}</button><button class="alt" id="at">Atelier</button>` : '<button id="at">Atelier</button>'}<button class="alt" id="re">Rejouer</button><button class="alt" id="mi">Missions</button></div>`, m.id);
   clic('su', () => der ? commencer('sansfin') : brief(i + 1)); clic('at', () => atelier(gagne && !der ? () => brief(i + 1) : missions)); clic('re', () => commencer(i)); clic('mi', missions);
 }
 function pause() {
-  if (S.mode !== 'jeu' || S.fini) return; S.mode = 'pause';
-  feuille('<h2>Pause</h2><p>Repère les cercles : ils se remplissent à mesure que le danger grandit, puis passent au jaune et au rouge.</p><div class="rang"><button id="go">Reprendre</button><button class="alt" id="re">Recommencer</button><button class="alt" id="mi">Quitter la mission</button></div>');
+  if (S.mode !== 'jeu' || S.fini) return; S.mode = 'pause'; S.briefG = null;
+  const rond = (c, p) => `<svg viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="13" fill="#0c2433" stroke="#0c2433" stroke-width="7"/><circle cx="17" cy="17" r="13" fill="none" stroke="${c}" stroke-width="4" pathLength="100" stroke-dasharray="${p} 100" transform="rotate(-90 17 17)"/></svg>`;
+  feuille(`<div class="corps"><h2>Pause</h2>${chiffres([[Math.round(S.pla) + ' %', 'planète'], [S.faits, S.faits > 1 ? 'alertes' : 'alerte'], ['+' + S.gagne, 'crédits']])}
+  <dl class="leg reel" style="grid-template-columns:34px 1fr"><dt>${rond('#fff', 35)}</dt><dd>Le danger commence</dd><dt>${rond('#ffd34d', 65)}</dt><dd>Il grandit</dd><dt>${rond('#ff4a26', 88)}</dt><dd>Urgent : vas-y en premier</dd><dt><svg viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="9" fill="#4fd0ff" stroke="#0c2433" stroke-width="4"/></svg></dt><dd>Station : passe au-dessus pour transmettre</dd></dl></div>
+  <div class="pied"><button id="go">Reprendre</button><button class="alt" id="re">Recommencer</button><button class="alt" id="mi">Quitter la mission</button></div>`, null, true);
   clic('go', reprise); clic('re', () => commencer(S.m)); clic('mi', () => { accueil(); missions(); });
 }
 const reprise = () => { $('feuille').hidden = true; S.mode = 'jeu'; };
@@ -428,7 +490,7 @@ addEventListener('blur', () => { S.touche = {}; S.steer = 0; }); document.addEve
 const majSon = () => { $('onde').style.display = sauv.son ? '' : 'none'; $('bSon').setAttribute('aria-label', sauv.son ? 'Couper le son' : 'Activer le son'); };
 $('bSon').onclick = e => { sauv.son = !sauv.son; garder(); majSon(); e.currentTarget.blur(); }; $('bPause').onclick = pause; majSon();
 clic('bJouer', () => { const i = MISSIONS.findIndex(m => !sauv.etoiles[m.id]); i < 0 ? missions() : brief(i); }); clic('bMissions', missions); clic('bAtelier', () => atelier(accueil));
-let rz; addEventListener('resize', () => { if (!rend) return; taille(); clearTimeout(rz); rz = setTimeout(() => S.briefG && courbe(S.briefG), 100); });
+let rz; addEventListener('resize', () => { if (!rend) return; taille(); clearTimeout(rz); rz = setTimeout(peindre, 120); });
 
 /* ---------- chargement ---------- */
 const FICH = { jour: ['terre-jour.jpg', 1461877], nuit: ['terre-nuit.jpg', 146928], masque: ['terre-masque.jpg', 465248] };
@@ -441,7 +503,7 @@ async function charge() {
   let lu = 0; const tot = Object.values(FICH).reduce((a, f) => a + f[1], 0), im = {};
   await Promise.all(Object.entries(FICH).map(async ([k, f]) => im[k] = await image(f[0], n => { lu += n; $('charge').firstElementChild.style.width = Math.min(100, lu / tot * 100) + '%'; })));
   const c = document.createElement('canvas'); c.width = 500; c.height = 250; c.getContext('2d').drawImage(im.jour, 0, 0, 500, 250); texJour = c;
-  monde(im); $('charge').hidden = $('msg').hidden = true; $('menu').hidden = false; accueil();
+  IMG = im; monde(im); $('charge').hidden = $('msg').hidden = true; $('menu').hidden = false; accueil();
   let t0 = performance.now(), lent = 0, nb = 0;
   const boucle = t => {
     const brut = (t - t0) / 1000, dt = Math.min(.05, Math.max(0, brut)); t0 = t;
@@ -450,6 +512,6 @@ async function charge() {
   };
   requestAnimationFrame(boucle);
 }
-window.vigie = { S, pas, dessin, commencer, brief, missions, atelier, sauv, stations, stat };
+window.vigie = { S, bilan, pause, pas, dessin, commencer, brief, missions, atelier, sauv, stations, stat };
 charge().catch(e => { console.error(e); $('charge').hidden = true; $('msg').textContent = T ? 'La Terre 3D n’a pas pu démarrer. Vérifie ta connexion et que ton navigateur accepte la 3D (WebGL), puis recharge la page.' : 'La bibliothèque 3D n’a pas pu se charger. Vérifie ta connexion, puis recharge la page.'; });
 }
