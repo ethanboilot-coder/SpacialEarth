@@ -35,7 +35,7 @@ Jeu 3D en français, jouable dans le navigateur sur ordinateur et téléphone. T
 
 ## Lancer le jeu chez soi
 
-Il n'y a rien à installer. Lance un petit serveur dans ce dossier, puis ouvre http://localhost:8000. Il faut une connexion Internet pour charger Three.js et les polices.
+Il n'y a rien à installer. Lance un petit serveur dans ce dossier, puis ouvre http://localhost:8000. Sans connexion Internet, le jeu fonctionne avec une police de remplacement.
 
 ```sh
 python3 -m http.server 8000
@@ -50,6 +50,7 @@ python3 -m http.server 8000
 | `archives.js` | Événements de 2026 (NASA EONET) et débris (CelesTrak) |
 | `nuages/` | Nuages réels, extraits des images VIIRS et MODIS |
 | `jeu.js` | Affichage 3D, règles et sauvegarde |
+| `three.min.js` | Bibliothèque 3D Three.js r160 (licence MIT) |
 | `images/` | Images satellite de la salle d'analyse |
 | `album/`, `labo/` | Photos de l'album et bandes de l'atelier d'image (NASA GIBS) |
 | `terre-*.jpg` | Terre de jour, de nuit, et masque (mers, relief, nuages) |
