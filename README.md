@@ -2,7 +2,21 @@
 
 Jeu 3D en français, jouable dans le navigateur sur ordinateur et téléphone. Tu pilotes un satellite autour d'une Terre réaliste : repère un danger, choisis le bon capteur, observe-le, puis passe au-dessus d'une station au sol pour envoyer l'alerte à temps.
 
+## Jouer
+
 **▶ Jouer en ligne : https://ethanboilot-coder.github.io/SpacialEarth/**
+
+### Installer le jeu (raccourci)
+
+- **Ordinateur (Chrome, Edge)** : ouvre le lien ci-dessus, puis clique sur « Installer le jeu » dans le jeu, ou sur l'icône d'installation dans la barre d'adresse.
+- **Android** : même bouton, ou menu ⋮ du navigateur → « Installer l'application » ou « Ajouter à l'écran d'accueil ».
+- **iPhone / iPad** : dans Safari, bouton Partager → « Sur l'écran d'accueil ».
+
+Une fois installé, le jeu s'ouvre comme une application et fonctionne hors ligne.
+
+### Sauvegarde
+
+La partie est enregistrée automatiquement dans le navigateur de l'appareil.
 
 ## Le jeu
 
@@ -61,4 +75,4 @@ Les lieux et les chiffres présentés dans les missions viennent des sources ind
 
 ## Publier une nouvelle version
 
-Augmente le numéro `?v=` de `archives.js`, `donnees.js` et `jeu.js` à la fin de `index.html`, pour que les navigateurs ne gardent pas les anciens fichiers.
+Augmente ensemble le numéro dans `version.json`, `VERSION` dans `raccourci.js`, `CACHE` dans `sw.js` et tous les `?v=` de `index.html`. Les joueurs reçoivent alors la nouvelle version sans rien faire. Garde `raccourci.js`, `sw.js`, `manifest.webmanifest` et `icons/` : ils servent au raccourci et au mode hors ligne.
